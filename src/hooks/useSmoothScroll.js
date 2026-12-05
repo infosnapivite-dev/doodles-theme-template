@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
 import Lenis from 'lenis';
+import { gsap, ScrollTrigger } from '../utils/gsapSetup';
 
 /**
- * Custom smooth scroll hook powered by Lenis
+ * Custom smooth scroll hook powered by Lenis & synced with GSAP ScrollTrigger
  * - Scoped to inner mockup container on desktop
  * - Scoped to window on mobile (<= 600px)
+ * - Driven by gsap.ticker for 100% frame-accurate ScrollTrigger sync
  * - Enables scrolling anywhere on the desktop canvas (forwards wheel events to the phone)
  * - Supports drag-to-scroll (touch simulation) inside the phone
  */
@@ -27,12 +29,12 @@ export default function useSmoothScroll(wrapperRef, contentRef, onScrollCallback
     const lenis = new Lenis({
       wrapper,
       content,
-      duration: 1.1,
+      duration: 1.15,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: true,
-      wheelMultiplier: 1.1,
+      wheelMultiplier: 1.05,
       touchMultiplier: 1.8,
       infinite: false,
       autoResize: true,
@@ -40,19 +42,24 @@ export default function useSmoothScroll(wrapperRef, contentRef, onScrollCallback
 
     lenisRef.current = lenis;
 
-    // Forward Lenis scroll events to callback
+    // Sync Lenis scroll with GSAP ScrollTrigger and app callback
     const handleLenisScroll = (e) => {
+      ScrollTrigger.update();
       onScrollRef.current?.(e);
     };
     lenis.on('scroll', handleLenisScroll);
 
-    // RAF loop
-    let rafId;
-    function raf(time) {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
-    }
-    rafId = requestAnimationFrame(raf);
+    // Drive Lenis via GSAP's ticker for frame-perfect ScrollTrigger synchronization
+    const updateTicker = (time) => {
+      lenis.raf(time * 1000);
+    };
+    gsap.ticker.add(updateTicker);
+    gsap.ticker.lagSmoothing(0);
+
+    // Refresh ScrollTrigger measurements once layout settles
+    const refreshTimer = setTimeout(() => {
+      ScrollTrigger.refresh();
+    }, 120);
 
     // Global desktop wheel forwarding:
     // If the user scrolls their mouse wheel anywhere on the desktop (outside the phone frame),
@@ -61,11 +68,10 @@ export default function useSmoothScroll(wrapperRef, contentRef, onScrollCallback
       if (window.innerWidth <= 600) return;
       if (!lenisRef.current) return;
 
-      // If wheel happened outside the phone frame, scroll the phone!
       if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
         e.preventDefault();
         lenisRef.current.scrollTo(lenisRef.current.scroll + e.deltaY * 0.9, {
-          immediate: false
+          immediate: false,
         });
       }
     };
@@ -79,7 +85,6 @@ export default function useSmoothScroll(wrapperRef, contentRef, onScrollCallback
 
     const handleMouseDown = (e) => {
       if (window.innerWidth <= 600) return;
-      // Only drag if left click and not clicking a button/link/progress dot
       if (e.button !== 0) return;
       if (e.target.closest('button, a, input, [data-no-drag="true"], .section-indicator-dock, .progress-dot-btn')) return;
 
@@ -119,7 +124,8 @@ export default function useSmoothScroll(wrapperRef, contentRef, onScrollCallback
     }
 
     return () => {
-      cancelAnimationFrame(rafId);
+      clearTimeout(refreshTimer);
+      gsap.ticker.remove(updateTicker);
       window.removeEventListener('wheel', handleGlobalWheel);
       if (wrapperEl && !isMobile) {
         wrapperEl.removeEventListener('mousedown', handleMouseDown);

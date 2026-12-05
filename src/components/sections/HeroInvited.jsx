@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import CoupleSketch from '../../assets/illustrations/CoupleSketch';
 import { DoodleHeart } from '../../assets/illustrations/Doodles';
 import { WEDDING_DATE, getWeddingDateInfo } from '../../utils/weddingDate';
+import { gsap, resolveScroller, useScrollContext } from '../../utils/gsapSetup';
 
 /**
  * Section 1: Hero & Save the Date ("You're Invited")
@@ -13,57 +14,103 @@ import { WEDDING_DATE, getWeddingDateInfo } from '../../utils/weddingDate';
  * - Vertical Date Stack: 15 / 05 / 2035 / ♡
  * - Bouncing scroll-down hint at the bottom
  */
-export default function HeroInvited({ onScrollNext, isVisible = true }) {
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.12,
-        delayChildren: 0.05
-      }
-    }
-  };
+export default function HeroInvited({ onScrollNext }) {
+  const sectionRef = useRef(null);
+  const { scrollRef, isMobile } = useScrollContext();
 
-  const headerItem = {
-    hidden: { opacity: 0, y: -16 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
+  useEffect(() => {
+    const scroller = resolveScroller(scrollRef, isMobile);
+    const ctx = gsap.context(() => {
+      // Initial entrance timeline
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
-  const illustrationItem = {
-    hidden: { opacity: 0, scale: 0.92, y: 12 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      y: 0,
-      transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
+      tl.from('.hero-header-lockup', {
+        y: -24,
+        opacity: 0,
+        rotation: -11,
+        scale: 0.92,
+        duration: 0.85,
+      })
+        .from(
+          '.hero-sketch-wrap',
+          {
+            scale: 0.9,
+            y: 18,
+            opacity: 0,
+            duration: 0.85,
+          },
+          '-=0.55'
+        )
+        .from(
+          '.hero-names',
+          {
+            y: 14,
+            opacity: 0,
+            duration: 0.65,
+          },
+          '-=0.5'
+        )
+        .from(
+          '.hero-date-badge',
+          {
+            y: 18,
+            scale: 0.92,
+            rotation: -5,
+            opacity: 0,
+            duration: 0.75,
+            ease: 'back.out(1.4)',
+          },
+          '-=0.45'
+        )
+        .from(
+          '.hero-scroll-hint',
+          {
+            y: 10,
+            opacity: 0,
+            duration: 0.5,
+          },
+          '-=0.35'
+        );
 
-  const textItem = {
-    hidden: { opacity: 0, y: 14 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
+      // Subtle ScrollTrigger scrub parallax when scrolling past Hero
+      gsap.to('.hero-header-lockup', {
+        y: -26,
+        opacity: 0.25,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          scroller,
+          start: 'top top',
+          end: 'bottom top',
+          scrub: 0.4,
+        },
+      });
+
+      gsap.to('.hero-sketch-wrap', {
+        y: -14,
+        scale: 0.94,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          scroller,
+          start: 'top top',
+          end: 'bottom top',
+          scrub: 0.4,
+        },
+      });
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, [scrollRef, isMobile]);
 
   return (
-    <motion.section
+    <section
+      ref={sectionRef}
       className="mobile-screen-section hero-invited-section text-center gpu-accelerated"
-      variants={containerVariants}
-      initial="hidden"
-      animate={isVisible ? 'visible' : 'hidden'}
     >
       {/* Header Lockup: Stacked, slightly tilted (-5deg) */}
-      <motion.div
-        variants={headerItem}
-        className="header-lockup cursor-default gpu-accelerated"
+      <div
+        className="hero-header-lockup header-lockup cursor-default gpu-accelerated"
         style={{
           transform: 'rotate(-5deg)',
           marginTop: '6px'
@@ -93,16 +140,16 @@ export default function HeroInvited({ onScrollNext, isVisible = true }) {
         >
           INVITED
         </div>
-      </motion.div>
+      </div>
 
       {/* Central Couple Ink Sketch */}
-      <motion.div variants={illustrationItem} style={{ width: '100%' }}>
+      <div className="hero-sketch-wrap" style={{ width: '100%' }}>
         <CoupleSketch />
-      </motion.div>
+      </div>
 
       {/* Couple Names: Centered Coral-Red Script */}
-      <motion.div
-        variants={textItem}
+      <div
+        className="hero-names"
         style={{
           marginTop: '2px',
           marginBottom: '2px'
@@ -121,11 +168,10 @@ export default function HeroInvited({ onScrollNext, isVisible = true }) {
         >
           Aarav &amp; Meera
         </h2>
-      </motion.div>
+      </div>
 
       {/* Handcrafted Save the Date Badge Card */}
       <motion.div
-        variants={textItem}
         whileHover={{ scale: 1.03, rotate: 0 }}
         whileTap={{ scale: 0.97 }}
         className="hero-date-badge gpu-accelerated cursor-default"
@@ -311,7 +357,7 @@ export default function HeroInvited({ onScrollNext, isVisible = true }) {
       </motion.div>
 
       {/* Subtle Bouncing Scroll Prompt */}
-      <motion.div variants={textItem}>
+      <div className="hero-scroll-hint">
         <motion.div
           animate={{ y: [0, 4, 0] }}
           transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
@@ -332,7 +378,7 @@ export default function HeroInvited({ onScrollNext, isVisible = true }) {
           <span>scroll down</span>
           <span style={{ fontSize: '13px' }}>↓</span>
         </motion.div>
-      </motion.div>
-    </motion.section>
+      </div>
+    </section>
   );
 }

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DoodleHeart, DoodleUnderline } from '../../assets/illustrations/Doodles';
+import { gsap, resolveScroller, useScrollContext, animateSvgDraw } from '../../utils/gsapSetup';
 
 /**
  * Section 2: Gallery Page with Polaroid Design Carousel
@@ -9,9 +10,79 @@ import { DoodleHeart, DoodleUnderline } from '../../assets/illustrations/Doodles
  * - Swipeable & clickable carousel with smooth Framer Motion spring physics
  * - Hand-drawn arrow controls & progress indicator dots
  */
-export default function GallerySection({ isVisible = true }) {
+export default function GallerySection() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [direction, setDirection] = useState(0);
+  const sectionRef = useRef(null);
+  const { scrollRef, isMobile } = useScrollContext();
+
+  useEffect(() => {
+    const scroller = resolveScroller(scrollRef, isMobile);
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          scroller,
+          start: 'top 76%',
+          toggleActions: 'play none none reverse',
+        },
+      });
+
+      tl.from('.gallery-header', {
+        y: -18,
+        opacity: 0,
+        rotation: -10,
+        duration: 0.7,
+      })
+        .add(
+          animateSvgDraw('.gallery-underline path', { duration: 0.75 }),
+          '-=0.45'
+        )
+        .from(
+          '.polaroid-stack-back-1',
+          {
+            scale: 0.85,
+            rotation: 0,
+            opacity: 0,
+            duration: 0.6,
+          },
+          '-=0.5'
+        )
+        .from(
+          '.polaroid-stack-back-2',
+          {
+            scale: 0.85,
+            rotation: 0,
+            opacity: 0,
+            duration: 0.6,
+          },
+          '-=0.5'
+        )
+        .from(
+          '.polaroid-stage',
+          {
+            y: 26,
+            scale: 0.9,
+            opacity: 0,
+            duration: 0.75,
+            ease: 'back.out(1.3)',
+          },
+          '-=0.45'
+        )
+        .from(
+          '.carousel-controls, .gallery-hint',
+          {
+            y: 12,
+            opacity: 0,
+            stagger: 0.08,
+            duration: 0.5,
+          },
+          '-=0.35'
+        );
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, [scrollRef, isMobile]);
 
   const polaroids = [
     {
@@ -77,65 +148,14 @@ export default function GallerySection({ isVisible = true }) {
     })
   };
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.12,
-        delayChildren: 0.05
-      }
-    }
-  };
-
-  const headerItem = {
-    hidden: { opacity: 0, y: -16 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const stageItem = {
-    hidden: { opacity: 0, scale: 0.92, y: 16 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      y: 0,
-      transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const controlsItem = {
-    hidden: { opacity: 0, y: 14 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const hintItem = {
-    hidden: { opacity: 0, y: 10 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
   return (
-    <motion.section
+    <section
+      ref={sectionRef}
       className="mobile-screen-section gallery-section text-center gpu-accelerated"
-      variants={containerVariants}
-      initial="hidden"
-      animate={isVisible ? 'visible' : 'hidden'}
     >
-      {/* Header Lockup: Tilted (-6deg) "OUR MOMENTS ♡" */}
-      <motion.div
-        variants={headerItem}
-        className="header-lockup flex flex-col items-center gpu-accelerated"
+      {/* Header Lockup: Tilted (-5deg) "OUR MOMENTS ♡" */}
+      <div
+        className="gallery-header header-lockup flex flex-col items-center gpu-accelerated"
         style={{
           transform: 'rotate(-5deg)',
           display: 'flex',
@@ -159,14 +179,13 @@ export default function GallerySection({ isVisible = true }) {
           </h2>
           <DoodleHeart size={22} color="#D66865" strokeWidth={2.4} />
         </div>
-        <div style={{ marginTop: '2px' }}>
+        <div className="gallery-underline" style={{ marginTop: '2px' }}>
           <DoodleUnderline width={140} height={10} color="#232323" />
         </div>
-      </motion.div>
+      </div>
 
-      {/* Main Polaroid Carousel Stage */}
-      <motion.div
-        variants={stageItem}
+      {/* Main Polaroid Carousel Stage with Layered Polaroid Stack */}
+      <div
         className="polaroid-stage relative flex items-center justify-center gpu-accelerated"
         style={{
           width: '100%',
@@ -179,6 +198,39 @@ export default function GallerySection({ isVisible = true }) {
           justifyContent: 'center'
         }}
       >
+        {/* Layered Background Polaroid Cards for tactile desk-stack depth */}
+        <div
+          className="polaroid-stack-back-1"
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            width: '234px',
+            height: '290px',
+            backgroundColor: '#FAF6EE',
+            border: '1px solid rgba(35, 35, 35, 0.1)',
+            borderRadius: '2px',
+            boxShadow: '0 8px 20px rgba(35, 35, 35, 0.08)',
+            transform: 'rotate(-6.5deg) translate(-6px, 4px)',
+            pointerEvents: 'none',
+            zIndex: 0
+          }}
+        />
+        <div
+          className="polaroid-stack-back-2"
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            width: '234px',
+            height: '290px',
+            backgroundColor: '#FFFFFF',
+            border: '1px solid rgba(35, 35, 35, 0.08)',
+            borderRadius: '2px',
+            boxShadow: '0 8px 20px rgba(35, 35, 35, 0.08)',
+            transform: 'rotate(5deg) translate(6px, 2px)',
+            pointerEvents: 'none',
+            zIndex: 0
+          }}
+        />
         <AnimatePresence initial={false} custom={direction} mode="wait">
           <motion.div
             key={currentIndex}
@@ -286,11 +338,10 @@ export default function GallerySection({ isVisible = true }) {
             </div>
           </motion.div>
         </AnimatePresence>
-      </motion.div>
+      </div>
 
       {/* Controls & Pagination Dock */}
-      <motion.div
-        variants={controlsItem}
+      <div
         className="carousel-controls flex items-center justify-center gap-4 gpu-accelerated"
         style={{
           display: 'flex',
@@ -381,11 +432,11 @@ export default function GallerySection({ isVisible = true }) {
         >
           →
         </button>
-      </motion.div>
+      </div>
 
       {/* Swipe / Tap Hint */}
-      <motion.div
-        variants={hintItem}
+      <div
+        className="gallery-hint"
         style={{
           fontFamily: "'Patrick Hand', cursive",
           fontSize: '11px',
@@ -394,7 +445,7 @@ export default function GallerySection({ isVisible = true }) {
         }}
       >
         swipe or tap arrows to flip photos ♡
-      </motion.div>
-    </motion.section>
+      </div>
+    </section>
   );
 }

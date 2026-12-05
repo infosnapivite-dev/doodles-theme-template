@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { DoodleHeart, DoodleUnderline, DoodleArrow, SketchBurst } from '../../assets/illustrations/Doodles';
-
 import { WEDDING_DATE, generateCalendar } from '../../utils/weddingDate';
+import { gsap, resolveScroller, useScrollContext, animateSvgDraw } from '../../utils/gsapSetup';
 
 /**
  * Proper Month Calendar Grid
@@ -207,7 +207,9 @@ function ProperCalendar({ targetDate = WEDDING_DATE }) {
  * - 4 tactile doodle countdown cards (DAYS, HOURS, MINS, SECS)
  * - "ADD TO CALENDAR" interactive button
  */
-export default function CountdownSection({ isVisible = true }) {
+export default function CountdownSection() {
+  const sectionRef = useRef(null);
+  const { scrollRef, isMobile } = useScrollContext();
   const [timeLeft, setTimeLeft] = useState({
     days: 0,
     hours: 0,
@@ -237,6 +239,90 @@ export default function CountdownSection({ isVisible = true }) {
     return () => clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    const scroller = resolveScroller(scrollRef, isMobile);
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          scroller,
+          start: 'top 76%',
+          toggleActions: 'play none none reverse',
+        },
+      });
+
+      tl.from('.countdown-header', {
+        y: -18,
+        opacity: 0,
+        rotation: -10,
+        duration: 0.7,
+      })
+        .add(
+          animateSvgDraw('.countdown-underline path', { duration: 0.7 }),
+          '-=0.45'
+        )
+        .from(
+          '.countdown-subtitle',
+          {
+            y: 10,
+            opacity: 0,
+            duration: 0.5,
+          },
+          '-=0.4'
+        )
+        .from(
+          '.countdown-calendar-wrap',
+          {
+            y: 18,
+            scale: 0.9,
+            rotation: -5,
+            opacity: 0,
+            duration: 0.75,
+            ease: 'back.out(1.3)',
+          },
+          '-=0.35'
+        )
+        .from(
+          '.countdown-card',
+          {
+            y: 14,
+            scale: 0.85,
+            opacity: 0,
+            stagger: 0.08,
+            duration: 0.5,
+            ease: 'back.out(1.5)',
+          },
+          '-=0.4'
+        )
+        .from(
+          '.countdown-cta-wrap',
+          {
+            scale: 0.9,
+            y: 12,
+            opacity: 0,
+            duration: 0.6,
+            ease: 'back.out(1.4)',
+          },
+          '-=0.25'
+        )
+        .add(
+          animateSvgDraw('.countdown-cta-wrap .sketch-burst-el path', { duration: 0.45 }),
+          '-=0.25'
+        )
+        .from(
+          '.countdown-note',
+          {
+            y: 10,
+            opacity: 0,
+            duration: 0.45,
+          },
+          '-=0.2'
+        );
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, [scrollRef, isMobile]);
+
   // Google Calendar event link formatted with actual wedding date
   const isoDate = WEDDING_DATE.toISOString().replace(/[-:]/g, '').slice(0, 8);
   const googleCalendarUrl =
@@ -259,98 +345,14 @@ export default function CountdownSection({ isVisible = true }) {
     { label: 'secs', value: displaySeconds }
   ];
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1,
-        delayChildren: 0.05
-      }
-    }
-  };
-
-  const headerItem = {
-    hidden: { opacity: 0, y: -16 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const subtitleItem = {
-    hidden: { opacity: 0, y: 10 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const calendarItem = {
-    hidden: { opacity: 0, scale: 0.93, y: 14 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      y: 0,
-      transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const countdownGridItem = {
-    hidden: { opacity: 0, y: 14 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        staggerChildren: 0.07,
-        duration: 0.6,
-        ease: [0.22, 1, 0.36, 1]
-      }
-    }
-  };
-
-  const cardItem = {
-    hidden: { opacity: 0, scale: 0.9, y: 10 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      y: 0,
-      transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const ctaItem = {
-    hidden: { opacity: 0, scale: 0.92, y: 14 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      y: 0,
-      transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const noteItem = {
-    hidden: { opacity: 0, y: 10 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
   return (
-    <motion.section
+    <section
+      ref={sectionRef}
       className="mobile-screen-section countdown-section text-center gpu-accelerated"
-      variants={containerVariants}
-      initial="hidden"
-      animate={isVisible ? 'visible' : 'hidden'}
     >
       {/* Header Lockup: Tilted (-5deg) "COUNTING DOWN ♡" */}
-      <motion.div
-        variants={headerItem}
-        className="header-lockup flex flex-col items-center gpu-accelerated"
+      <div
+        className="countdown-header header-lockup flex flex-col items-center gpu-accelerated"
         style={{
           transform: 'rotate(-5deg)',
           display: 'flex',
@@ -374,14 +376,14 @@ export default function CountdownSection({ isVisible = true }) {
           </h2>
           <DoodleHeart size={22} color="#D66865" strokeWidth={2.4} />
         </div>
-        <div style={{ marginTop: '2px' }}>
+        <div className="countdown-underline" style={{ marginTop: '2px' }}>
           <DoodleUnderline width={145} height={10} color="#232323" />
         </div>
-      </motion.div>
+      </div>
 
       {/* Subtitle in Coral Script */}
-      <motion.div
-        variants={subtitleItem}
+      <div
+        className="countdown-subtitle"
         style={{
           fontFamily: "'Caveat', cursive",
           fontSize: '23px',
@@ -392,16 +394,15 @@ export default function CountdownSection({ isVisible = true }) {
         }}
       >
         Until we say "I do"
-      </motion.div>
+      </div>
 
       {/* Proper May 2035 Month Calendar */}
-      <motion.div variants={calendarItem} style={{ margin: '2px 0' }}>
+      <div className="countdown-calendar-wrap" style={{ margin: '2px 0' }}>
         <ProperCalendar />
-      </motion.div>
+      </div>
 
       {/* 4-Box Countdown Units Grid (All in exactly 2 numbers) */}
-      <motion.div
-        variants={countdownGridItem}
+      <div
         className="countdown-grid flex items-center justify-center gap-2 gpu-accelerated"
         style={{
           display: 'flex',
@@ -416,7 +417,6 @@ export default function CountdownSection({ isVisible = true }) {
         {timeUnits.map((unit, idx) => (
           <motion.div
             key={idx}
-            variants={cardItem}
             whileHover={{ y: -2, scale: 1.04 }}
             className="countdown-card gpu-accelerated"
             style={{
@@ -461,14 +461,13 @@ export default function CountdownSection({ isVisible = true }) {
             </span>
           </motion.div>
         ))}
-      </motion.div>
+      </div>
 
       {/* Bottom Block: Add to Calendar CTA + Note */}
       <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {/* Interactive CTA Button: ADD TO CALENDAR */}
-        <motion.div
-          variants={ctaItem}
-          className="cta-wrapper relative flex items-center justify-center gpu-accelerated"
+        <div
+          className="countdown-cta-wrap cta-wrapper relative flex items-center justify-center gpu-accelerated"
           style={{
             width: '100%',
             maxWidth: '225px',
@@ -480,7 +479,7 @@ export default function CountdownSection({ isVisible = true }) {
           }}
         >
           {/* Left Sketchburst */}
-          <div style={{ position: 'absolute', left: '-20px', top: '50%', transform: 'translateY(-50%)' }}>
+          <div className="sketch-burst-el" style={{ position: 'absolute', left: '-20px', top: '50%', transform: 'translateY(-50%)' }}>
             <SketchBurst direction="left" size={20} color="#232323" />
           </div>
 
@@ -517,15 +516,14 @@ export default function CountdownSection({ isVisible = true }) {
           </a>
 
           {/* Right Sketchburst */}
-          <div style={{ position: 'absolute', right: '-20px', top: '50%', transform: 'translateY(-50%)' }}>
+          <div className="sketch-burst-el" style={{ position: 'absolute', right: '-20px', top: '50%', transform: 'translateY(-50%)' }}>
             <SketchBurst direction="right" size={20} color="#232323" />
           </div>
-        </motion.div>
+        </div>
 
         {/* Bottom Margin Note */}
-        <motion.div
-          variants={noteItem}
-          className="w-full text-right gpu-accelerated"
+        <div
+          className="countdown-note w-full text-right gpu-accelerated"
           style={{
             width: '100%',
             maxWidth: '235px',
@@ -554,8 +552,8 @@ export default function CountdownSection({ isVisible = true }) {
               <DoodleHeart size={10} color="#232323" strokeWidth={2} />
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
-    </motion.section>
+    </section>
   );
 }

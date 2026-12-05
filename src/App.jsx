@@ -8,26 +8,35 @@ import ScheduleSection from './components/sections/ScheduleSection';
 import DressCodeSection from './components/sections/DressCodeSection';
 import CountdownSection from './components/sections/CountdownSection';
 import ThankYouSection from './components/sections/ThankYouSection';
+import { DoodleHeart, SparkleStar } from './assets/illustrations/Doodles';
 import useSmoothScroll from './hooks/useSmoothScroll';
+import { gsap, ScrollTrigger, ScrollContext, resolveScroller } from './utils/gsapSetup';
 import './styles/iphone-mockup.css';
 import './index.css';
 
 export default function App() {
   const scrollRef = useRef(null);
   const contentRef = useRef(null);
+  const progressFillRef = useRef(null);
+  const studioContainerRef = useRef(null);
   const [screenHeight, setScreenHeight] = useState(676);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 600 : false
+  );
   const [activeSection, setActiveSection] = useState(0);
   const [visibleSections, setVisibleSections] = useState({ 0: true });
 
   // Measure and track exact screen height of the container
   useEffect(() => {
     const updateDimensions = () => {
-      const isMobile = window.innerWidth <= 600;
-      if (isMobile) {
+      const mobile = window.innerWidth <= 600;
+      setIsMobile(mobile);
+      if (mobile) {
         setScreenHeight(window.innerHeight);
       } else if (scrollRef.current) {
         setScreenHeight(scrollRef.current.clientHeight || 676);
       }
+      ScrollTrigger.refresh();
     };
 
     updateDimensions();
@@ -122,6 +131,52 @@ export default function App() {
   // Initialize Lenis smooth scroll and wire up scroll callback
   const lenisRef = useSmoothScroll(scrollRef, contentRef, updateActiveSection);
 
+  // GSAP ScrollTrigger: Top hairline progress bar + Desktop Studio ambient animations
+  useEffect(() => {
+    const scroller = resolveScroller(scrollRef, isMobile);
+    const ctx = gsap.context(() => {
+      if (progressFillRef.current && contentRef.current) {
+        gsap.to(progressFillRef.current, {
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: contentRef.current,
+            scroller,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: 0.25,
+          },
+        });
+      }
+
+      if (!isMobile) {
+        gsap.from('.studio-editorial-card', {
+          y: 22,
+          opacity: 0,
+          duration: 0.9,
+          stagger: 0.14,
+          delay: 0.2,
+          ease: 'power3.out',
+        });
+
+        gsap.utils.toArray('.desktop-ambient-item').forEach((item, i) => {
+          gsap.to(item, {
+            y: i % 2 === 0 ? -18 : 18,
+            x: i % 3 === 0 ? 10 : -10,
+            rotation: i % 2 === 0 ? 12 : -12,
+            duration: 4 + (i % 3) * 1.2,
+            repeat: -1,
+            yoyo: true,
+            ease: 'sine.inOut',
+            delay: i * 0.35,
+          });
+        });
+      }
+    }, studioContainerRef);
+
+    return () => ctx.revert();
+  }, [isMobile]);
+
   // Wire up native scroll event listeners and run initial check on mount
   useEffect(() => {
     const isMobile = window.innerWidth <= 600;
@@ -202,91 +257,231 @@ export default function App() {
   ];
 
   return (
-    <div className="desktop-viewport-container">
-
-      {/* iPhone 15 Pro Chassis Frame with 3D Parallax Tilt */}
-      <IPhoneFrame>
-        {/* Scrollable Viewport with Cream Paper Texture */}
-        <main
-          ref={scrollRef}
-          className="inner-app-scroll no-scrollbar paper-surface gpu-accelerated"
-          style={{
-            '--phone-screen-height': screenHeight ? `${screenHeight}px` : '676px',
-            backgroundColor: '#FDFBF7',
-            padding: 0,
-            margin: 0
-          }}
-        >
-          {/* Scroll Content Track wrapping all 7 sections for proper scroll limits */}
-          <div ref={contentRef} className="scroll-content-track">
-            {/* Section 1: Hero & Save the Date ("You're Invited") */}
-            <HeroInvited
-              isVisible={!!visibleSections[0]}
-              onScrollNext={() => scrollToSection(1)}
-            />
-
-            {/* Section 2: Our Moments Gallery with Polaroid Carousel */}
-            <GallerySection
-              isVisible={!!visibleSections[1]}
-            />
-
-            {/* Section 3: Ceremony Time & Venue ("When & Where?") */}
-            <WhenAndWhere
-              isVisible={!!visibleSections[2]}
-            />
-
-            {/* Section 4: Schedule of Events ("Schedule") */}
-            <ScheduleSection
-              isVisible={!!visibleSections[3]}
-            />
-
-            {/* Section 5: Wardrobe & Attire ("Dress Code") */}
-            <DressCodeSection
-              isVisible={!!visibleSections[4]}
-            />
-
-            {/* Section 6: Live Countdown ("Counting Down") */}
-            <CountdownSection
-              isVisible={!!visibleSections[5]}
-            />
-
-            {/* Section 7: Finale ("Thank You!") */}
-            <ThankYouSection
-              isVisible={!!visibleSections[6]}
-            />
+    <ScrollContext.Provider value={{ scrollRef, isMobile }}>
+      <div ref={studioContainerRef} className="desktop-viewport-container">
+        {/* Ambient Floating Doodles in Desktop Studio Backdrop */}
+        <div className="desktop-ambient-doodles" aria-hidden="true">
+          <div className="desktop-ambient-item" style={{ top: '14%', left: '16%' }}>
+            <DoodleHeart size={20} color="#EFCFD4" strokeWidth={1.6} />
           </div>
-        </main>
+          <div className="desktop-ambient-item" style={{ top: '24%', right: '18%' }}>
+            <SparkleStar size={16} color="#C5A059" />
+          </div>
+          <div className="desktop-ambient-item" style={{ bottom: '20%', left: '20%' }}>
+            <SparkleStar size={14} color="#EFCFD4" />
+          </div>
+          <div className="desktop-ambient-item" style={{ bottom: '16%', right: '15%' }}>
+            <DoodleHeart size={22} color="#D66865" strokeWidth={1.6} />
+          </div>
+          <div className="desktop-ambient-item" style={{ top: '62%', left: '10%' }}>
+            <DoodleHeart size={14} color="#C5A059" strokeWidth={1.5} />
+          </div>
+          <div className="desktop-ambient-item" style={{ top: '52%', right: '11%' }}>
+            <SparkleStar size={18} color="#EFCFD4" />
+          </div>
+        </div>
 
-        {/* Subtle Side Screen Progress Indicator (7 Dots inside phone screen) */}
-        <motion.nav
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="section-indicator-dock gpu-accelerated"
-          aria-label="Section navigation"
-          data-no-drag="true"
-        >
-          {sectionNames.map((name, idx) => {
-            const isActive = activeSection === idx;
-            return (
+        {/* Desktop Left Editorial Wedding Card */}
+        <aside className="desktop-studio-aside desktop-studio-aside-left" aria-label="Wedding summary">
+          <div className="studio-editorial-card">
+            <div
+              style={{
+                fontFamily: "'Patrick Hand', cursive",
+                fontSize: '11px',
+                letterSpacing: '2.2px',
+                color: '#EFCFD4',
+                opacity: 0.85,
+                marginBottom: '6px',
+              }}
+            >
+              ✦ SAVE THE DATE
+            </div>
+            <div
+              style={{
+                fontFamily: "'Caveat', cursive",
+                fontSize: '30px',
+                fontWeight: 600,
+                lineHeight: 1.05,
+                color: '#FDFBF7',
+              }}
+            >
+              Aarav &amp; Meera
+            </div>
+            <div
+              style={{
+                fontFamily: "'Patrick Hand', cursive",
+                fontSize: '14px',
+                color: '#D66865',
+                marginTop: '6px',
+                letterSpacing: '1px',
+              }}
+            >
+              15 · 05 · 2035
+            </div>
+            <div
+              style={{
+                fontFamily: "'Patrick Hand', cursive",
+                fontSize: '12.5px',
+                color: 'rgba(253, 251, 247, 0.72)',
+                marginTop: '4px',
+                lineHeight: 1.35,
+              }}
+            >
+              The Gulmohar Estate<br />Alibaug, Maharashtra
+            </div>
+          </div>
+        </aside>
+
+        {/* Desktop Right Chapter & Controls Card */}
+        <aside className="desktop-studio-aside desktop-studio-aside-right" aria-label="Chapter navigation">
+          <div className="studio-editorial-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+            <div
+              style={{
+                fontFamily: "'Patrick Hand', cursive",
+                fontSize: '11px',
+                letterSpacing: '2px',
+                color: '#EFCFD4',
+                opacity: 0.8,
+              }}
+            >
+              CHAPTER 0{activeSection + 1} / 07
+            </div>
+            <div
+              style={{
+                fontFamily: "'Amatic SC', cursive",
+                fontSize: '28px',
+                fontWeight: 700,
+                letterSpacing: '2px',
+                color: '#FDFBF7',
+                marginTop: '2px',
+              }}
+            >
+              {sectionNames[activeSection]}
+            </div>
+            <div className="studio-chapter-nav">
               <button
-                key={idx}
                 type="button"
-                onClick={() => scrollToSection(idx)}
-                aria-label={`Jump to ${name}`}
-                aria-current={isActive ? 'true' : undefined}
-                className={`progress-dot-btn ${isActive ? 'active' : ''}`}
-                data-no-drag="true"
+                className="studio-nav-btn"
+                onClick={() => scrollToSection(Math.max(0, activeSection - 1))}
+                disabled={activeSection === 0}
+                aria-label="Previous section"
+                title="Previous section (↑)"
               >
-                <span className="progress-dot-indicator" />
-                <span className="progress-dot-tooltip">
-                  {name}
-                </span>
+                ↑
               </button>
-            );
-          })}
-        </motion.nav>
-      </IPhoneFrame>
-    </div>
+              <button
+                type="button"
+                className="studio-nav-btn"
+                onClick={() => scrollToSection(Math.min(6, activeSection + 1))}
+                disabled={activeSection === 6}
+                aria-label="Next section"
+                title="Next section (↓)"
+              >
+                ↓
+              </button>
+            </div>
+            <div
+              style={{
+                fontFamily: "'Patrick Hand', cursive",
+                fontSize: '11px',
+                color: 'rgba(253, 251, 247, 0.5)',
+                marginTop: '8px',
+              }}
+            >
+              Scroll, drag, or use ↑ ↓
+            </div>
+          </div>
+        </aside>
+
+        {/* iPhone 15 Pro Chassis Frame with 3D Parallax Tilt */}
+        <IPhoneFrame>
+          {/* GSAP Scrubbed Reading Progress Hairline */}
+          <div className="scroll-progress-track" aria-hidden="true">
+            <div ref={progressFillRef} className="scroll-progress-fill" />
+          </div>
+
+          {/* Scrollable Viewport with Cream Paper Texture */}
+          <main
+            ref={scrollRef}
+            className="inner-app-scroll no-scrollbar paper-surface gpu-accelerated"
+            style={{
+              '--phone-screen-height': screenHeight ? `${screenHeight}px` : '676px',
+              backgroundColor: '#FDFBF7',
+              padding: 0,
+              margin: 0
+            }}
+          >
+            {/* Scroll Content Track wrapping all 7 sections for proper scroll limits */}
+            <div ref={contentRef} className="scroll-content-track">
+              {/* Section 1: Hero & Save the Date ("You're Invited") */}
+              <HeroInvited
+                isVisible={!!visibleSections[0]}
+                onScrollNext={() => scrollToSection(1)}
+              />
+
+              {/* Section 2: Our Moments Gallery with Polaroid Carousel */}
+              <GallerySection
+                isVisible={!!visibleSections[1]}
+              />
+
+              {/* Section 3: Ceremony Time & Venue ("When & Where?") */}
+              <WhenAndWhere
+                isVisible={!!visibleSections[2]}
+              />
+
+              {/* Section 4: Schedule of Events ("Schedule") */}
+              <ScheduleSection
+                isVisible={!!visibleSections[3]}
+              />
+
+              {/* Section 5: Wardrobe & Attire ("Dress Code") */}
+              <DressCodeSection
+                isVisible={!!visibleSections[4]}
+              />
+
+              {/* Section 6: Live Countdown ("Counting Down") */}
+              <CountdownSection
+                isVisible={!!visibleSections[5]}
+              />
+
+              {/* Section 7: Finale ("Thank You!") */}
+              <ThankYouSection
+                isVisible={!!visibleSections[6]}
+              />
+            </div>
+          </main>
+
+          {/* Subtle Side Screen Progress Indicator (7 Dots inside phone screen) */}
+          <motion.nav
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.8, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="section-indicator-dock gpu-accelerated"
+            aria-label="Section navigation"
+            data-no-drag="true"
+          >
+            {sectionNames.map((name, idx) => {
+              const isActive = activeSection === idx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => scrollToSection(idx)}
+                  aria-label={`Jump to ${name}`}
+                  aria-current={isActive ? 'true' : undefined}
+                  className={`progress-dot-btn ${isActive ? 'active' : ''}`}
+                  data-no-drag="true"
+                >
+                  <span className="progress-dot-indicator" />
+                  <span className="progress-dot-tooltip">
+                    {name}
+                  </span>
+                </button>
+              );
+            })}
+          </motion.nav>
+        </IPhoneFrame>
+      </div>
+    </ScrollContext.Provider>
   );
 }

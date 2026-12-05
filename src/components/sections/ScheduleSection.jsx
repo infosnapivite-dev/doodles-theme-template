@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   HaldiBowlIcon,
@@ -7,6 +7,7 @@ import {
   MandapFireIcon
 } from '../../assets/illustrations/ScheduleIcons';
 import { DoodleUnderline, DoodleDivider, WatercolorDoodleHeart, DoodleHeart } from '../../assets/illustrations/Doodles';
+import { gsap, resolveScroller, useScrollContext, animateSvgDraw } from '../../utils/gsapSetup';
 
 /**
  * Section 3: Schedule of Indian Wedding Events ("Schedule")
@@ -61,8 +62,10 @@ const EVENTS = [
   }
 ];
 
-export default function ScheduleSection({ isVisible = true }) {
+export default function ScheduleSection() {
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const sectionRef = useRef(null);
+  const { scrollRef, isMobile } = useScrollContext();
 
   // Close modal on Escape key press
   useEffect(() => {
@@ -77,56 +80,73 @@ export default function ScheduleSection({ isVisible = true }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedEvent]);
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.12,
-        delayChildren: 0.08
-      }
-    }
-  };
+  useEffect(() => {
+    const scroller = resolveScroller(scrollRef, isMobile);
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          scroller,
+          start: 'top 76%',
+          toggleActions: 'play none none reverse',
+        },
+      });
 
-  const headerItem = {
-    hidden: { opacity: 0, y: -16 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
+      tl.from('.schedule-header', {
+        y: -18,
+        opacity: 0,
+        rotation: -10,
+        duration: 0.7,
+      })
+        .add(
+          animateSvgDraw('.schedule-underline path', { duration: 0.7 }),
+          '-=0.45'
+        )
+        .from(
+          '.schedule-timeline-thread',
+          {
+            scaleY: 0,
+            transformOrigin: 'top center',
+            duration: 0.65,
+            ease: 'power2.inOut',
+          },
+          '-=0.4'
+        )
+        .from(
+          '.timeline-row',
+          {
+            x: -22,
+            opacity: 0,
+            stagger: 0.1,
+            duration: 0.55,
+            ease: 'back.out(1.2)',
+          },
+          '-=0.45'
+        )
+        .from(
+          '.schedule-hint, .schedule-divider',
+          {
+            y: 10,
+            opacity: 0,
+            stagger: 0.08,
+            duration: 0.45,
+          },
+          '-=0.2'
+        );
+    }, sectionRef);
 
-  const itemVariants = {
-    hidden: { opacity: 0, x: -14 },
-    visible: {
-      opacity: 1,
-      x: 0,
-      transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const dividerItem = {
-    hidden: { opacity: 0, scaleX: 0.8 },
-    visible: {
-      opacity: 1,
-      scaleX: 1,
-      transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
+    return () => ctx.revert();
+  }, [scrollRef, isMobile]);
 
   return (
-    <motion.section
+    <section
+      ref={sectionRef}
       className="mobile-screen-section schedule-section text-center gpu-accelerated relative"
-      variants={containerVariants}
-      initial="hidden"
-      animate={isVisible ? 'visible' : 'hidden'}
       style={{ position: 'relative' }}
     >
       {/* Header Lockup: Tilted (-5deg) with Underline and Watercolor Heart */}
-      <motion.div
-        variants={headerItem}
-        className="header-lockup flex flex-col items-center gpu-accelerated"
+      <div
+        className="schedule-header header-lockup flex flex-col items-center gpu-accelerated"
         style={{
           transform: 'rotate(-5deg)',
           display: 'flex',
@@ -155,28 +175,42 @@ export default function ScheduleSection({ isVisible = true }) {
             strokeWidth={2.4}
           />
         </div>
-        <div style={{ marginTop: '2px' }}>
+        <div className="schedule-underline" style={{ marginTop: '2px' }}>
           <DoodleUnderline width={135} height={10} color="#232323" />
         </div>
-      </motion.div>
+      </div>
 
-      {/* Schedule Timeline List - Exactly Matching Reference Image (Clickable for Details) */}
-      <motion.div
+      {/* Schedule Timeline List with Vertical Hand-Drawn Thread */}
+      <div
         className="timeline-list flex flex-col gpu-accelerated"
-        variants={containerVariants}
         style={{
           width: '100%',
           maxWidth: '215px',
           margin: '12px auto 6px auto',
           display: 'flex',
           flexDirection: 'column',
-          gap: '18px'
+          gap: '18px',
+          position: 'relative'
         }}
       >
+        {/* Vertical dashed ink thread connecting the 4 ceremony icons */}
+        <div
+          className="schedule-timeline-thread"
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: '25px',
+            top: '26px',
+            bottom: '26px',
+            width: '1.5px',
+            borderLeft: '1.5px dashed rgba(214, 104, 101, 0.38)',
+            pointerEvents: 'none',
+            zIndex: 0
+          }}
+        />
         {EVENTS.map((evt) => (
           <motion.div
             key={evt.title}
-            variants={itemVariants}
             whileHover={{ x: 6, scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
             onClick={() => setSelectedEvent(evt)}
@@ -190,7 +224,9 @@ export default function ScheduleSection({ isVisible = true }) {
               cursor: 'pointer',
               padding: '3px 4px',
               borderRadius: '8px',
-              transition: 'background-color 0.15s ease'
+              transition: 'background-color 0.15s ease',
+              position: 'relative',
+              zIndex: 1
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', textAlign: 'left' }}>
@@ -250,10 +286,11 @@ export default function ScheduleSection({ isVisible = true }) {
             </span>
           </motion.div>
         ))}
-      </motion.div>
+      </div>
 
       {/* Discrete Helpful Hint */}
       <div
+        className="schedule-hint"
         style={{
           fontFamily: "'Patrick Hand', cursive",
           fontSize: '12px',
@@ -268,12 +305,12 @@ export default function ScheduleSection({ isVisible = true }) {
       </div>
 
       {/* Bottom Section Divider: ─── ♡ ─── */}
-      <motion.div
-        variants={dividerItem}
+      <div
+        className="schedule-divider"
         style={{ width: '100%', maxWidth: '290px', marginBottom: '8px' }}
       >
         <DoodleDivider />
-      </motion.div>
+      </div>
 
       {/* ─── Hand-Drawn Sketchbook Event Details Modal ─── */}
       <AnimatePresence>
@@ -485,6 +522,6 @@ export default function ScheduleSection({ isVisible = true }) {
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.section>
+    </section>
   );
 }

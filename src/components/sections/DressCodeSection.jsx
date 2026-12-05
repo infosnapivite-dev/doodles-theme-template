@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import DressCodeSketch from '../../assets/illustrations/DressCodeSketch';
 import { DoodleHeart, DoodleUnderline } from '../../assets/illustrations/Doodles';
+import { gsap, resolveScroller, useScrollContext, animateSvgDraw } from '../../utils/gsapSetup';
 
 /**
  * Section 4: Wardrobe & Attire ("Dress Code")
@@ -22,8 +23,10 @@ const SWATCHES = [
   { name: 'Soft Cream', hex: '#EBE4D8', border: '#232323', image: '/dresscode-img2.png' }
 ];
 
-export default function DressCodeSection({ isVisible = true }) {
+export default function DressCodeSection() {
   const [activeSwatch, setActiveSwatch] = useState(0);
+  const sectionRef = useRef(null);
+  const { scrollRef, isMobile } = useScrollContext();
 
   // Preload all dress code images to ensure instantaneous switching without delay
   useEffect(() => {
@@ -33,74 +36,73 @@ export default function DressCodeSection({ isVisible = true }) {
     });
   }, []);
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1,
-        delayChildren: 0.05
-      }
-    }
-  };
+  useEffect(() => {
+    const scroller = resolveScroller(scrollRef, isMobile);
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          scroller,
+          start: 'top 76%',
+          toggleActions: 'play none none reverse',
+        },
+      });
 
-  const headerItem = {
-    hidden: { opacity: 0, y: -16 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
+      tl.from('.dress-header', {
+        y: -18,
+        opacity: 0,
+        rotation: -13,
+        duration: 0.7,
+      })
+        .add(
+          animateSvgDraw('.dress-underline path', { duration: 0.65 }),
+          '-=0.45'
+        )
+        .from(
+          '.dress-sketch-wrap',
+          {
+            scale: 0.9,
+            y: 16,
+            opacity: 0,
+            duration: 0.75,
+            ease: 'power3.out',
+          },
+          '-=0.45'
+        )
+        .from(
+          '.swatch-bubble',
+          {
+            scale: 0,
+            opacity: 0,
+            stagger: 0.08,
+            duration: 0.5,
+            ease: 'back.out(1.7)',
+          },
+          '-=0.4'
+        )
+        .from(
+          '.dress-label-wrap, .dress-caption',
+          {
+            y: 10,
+            opacity: 0,
+            stagger: 0.08,
+            duration: 0.5,
+          },
+          '-=0.25'
+        );
+    }, sectionRef);
 
-  const sketchItem = {
-    hidden: { opacity: 0, scale: 0.93, y: 14 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      y: 0,
-      transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const swatchesItem = {
-    hidden: { opacity: 0, y: 14 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const labelItem = {
-    hidden: { opacity: 0, y: 8 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const captionItem = {
-    hidden: { opacity: 0, y: 12 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
+    return () => ctx.revert();
+  }, [scrollRef, isMobile]);
 
   return (
-    <motion.section
+    <section
+      ref={sectionRef}
       className="mobile-screen-section dress-code-section text-center gpu-accelerated"
-      variants={containerVariants}
-      initial="hidden"
-      animate={isVisible ? 'visible' : 'hidden'}
     >
       {/* Header Lockup: Tilted (-8deg) 2-line uppercase */}
-      <motion.div
-        variants={headerItem}
-        className="header-lockup flex flex-col items-center gpu-accelerated"
+      <div
+        className="dress-header header-lockup flex flex-col items-center gpu-accelerated"
         style={{
           transform: 'rotate(-8deg)',
           display: 'flex',
@@ -124,7 +126,7 @@ export default function DressCodeSection({ isVisible = true }) {
             <div>DRESS</div>
             <div style={{ position: 'relative', display: 'inline-block' }}>
               <span>CODE</span>
-              <div style={{ position: 'absolute', bottom: '-4px', left: 0, right: 0 }}>
+              <div className="dress-underline" style={{ position: 'absolute', bottom: '-4px', left: 0, right: 0 }}>
                 <DoodleUnderline width={72} height={8} color="#232323" />
               </div>
             </div>
@@ -133,22 +135,21 @@ export default function DressCodeSection({ isVisible = true }) {
             <DoodleHeart size={22} color="#D66865" strokeWidth={2.4} />
           </div>
         </div>
-      </motion.div>
+      </div>
 
       {/* Attire Sketch Illustration (Gown & Tuxedo) - changes based on selected color */}
-      <motion.div variants={sketchItem} style={{ width: '100%' }}>
+      <div className="dress-sketch-wrap" style={{ width: '100%' }}>
         <DressCodeSketch
           activeImage={SWATCHES[activeSwatch]?.image || SWATCHES[0].image}
           activeColorName={SWATCHES[activeSwatch]?.name || SWATCHES[0].name}
           onSketchClick={() => setActiveSwatch((prev) => (prev + 1) % SWATCHES.length)}
         />
-      </motion.div>
+      </div>
 
       {/* Color Palette Swatches & Caption */}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
         {/* Swatches Row */}
-        <motion.div
-          variants={swatchesItem}
+        <div
           className="swatches-row flex items-center justify-center gap-3 gpu-accelerated"
           style={{
             display: 'flex',
@@ -222,11 +223,11 @@ export default function DressCodeSection({ isVisible = true }) {
               </motion.button>
             );
           })}
-        </motion.div>
+        </div>
 
         {/* Active swatch toast label showing selected color */}
-        <motion.div
-          variants={labelItem}
+        <div
+          className="dress-label-wrap"
           style={{
             minHeight: '22px',
             display: 'flex',
@@ -253,11 +254,11 @@ export default function DressCodeSection({ isVisible = true }) {
             <span>{SWATCHES[activeSwatch].name}</span>
             <span style={{ fontSize: '12px', opacity: 0.65 }}>({SWATCHES[activeSwatch].hex})</span>
           </motion.div>
-        </motion.div>
+        </div>
 
         {/* Subtext: Centered Coral-Red Handwritten Caption */}
-        <motion.div
-          variants={captionItem}
+        <div
+          className="dress-caption"
           style={{
             fontFamily: "'Caveat', cursive",
             fontSize: '22px',
@@ -269,8 +270,8 @@ export default function DressCodeSection({ isVisible = true }) {
         >
           <div>Formal attire</div>
           <div>in our color palette</div>
-        </motion.div>
+        </div>
       </div>
-    </motion.section>
+    </section>
   );
 }

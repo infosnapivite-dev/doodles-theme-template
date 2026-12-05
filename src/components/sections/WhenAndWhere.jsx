@@ -1,8 +1,8 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useRef } from 'react';
 import ClockDoodle from '../../assets/illustrations/ClockDoodle';
 import OliveBarnSketch from '../../assets/illustrations/OliveBarnSketch';
 import { DoodleHeart, DoodlePin, DoodleArrow, SketchBurst } from '../../assets/illustrations/Doodles';
+import { gsap, resolveScroller, useScrollContext, animateSvgDraw } from '../../utils/gsapSetup';
 
 /**
  * Section 2: Ceremony Time & Venue ("When & Where?")
@@ -14,88 +14,105 @@ import { DoodleHeart, DoodlePin, DoodleArrow, SketchBurst } from '../../assets/i
  * - Full-width hand-drawn bordered CTA button: "VIEW THE MAP →" flanked by sketchbursts
  * - Bottom right doodle note: "CAN'T WAIT TO SEE YOU! ♡"
  */
-export default function WhenAndWhere({ isVisible = true }) {
+export default function WhenAndWhere() {
   const mapUrl = 'https://maps.google.com/?q=The+Gulmohar+Estate+Alibaug+402201';
+  const sectionRef = useRef(null);
+  const { scrollRef, isMobile } = useScrollContext();
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1,
-        delayChildren: 0.05
-      }
-    }
-  };
+  useEffect(() => {
+    const scroller = resolveScroller(scrollRef, isMobile);
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          scroller,
+          start: 'top 76%',
+          toggleActions: 'play none none reverse',
+        },
+      });
 
-  const headerItem = {
-    hidden: { opacity: 0, y: -16 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
+      tl.from('.when-header', {
+        y: -18,
+        opacity: 0,
+        rotation: -13,
+        duration: 0.7,
+      })
+        .from(
+          '.when-time-clock',
+          {
+            scale: 0.86,
+            y: 14,
+            opacity: 0,
+            duration: 0.7,
+            ease: 'back.out(1.4)',
+          },
+          '-=0.45'
+        )
+        .from(
+          '.when-venue-name',
+          {
+            y: 14,
+            opacity: 0,
+            duration: 0.55,
+          },
+          '-=0.4'
+        )
+        .from(
+          '.when-barn-col',
+          {
+            x: -24,
+            opacity: 0,
+            duration: 0.7,
+          },
+          '-=0.35'
+        )
+        .from(
+          '.when-address-col',
+          {
+            x: 24,
+            opacity: 0,
+            rotation: -8,
+            duration: 0.7,
+          },
+          '<'
+        )
+        .from(
+          '.cta-wrapper',
+          {
+            scale: 0.9,
+            y: 14,
+            opacity: 0,
+            duration: 0.65,
+            ease: 'back.out(1.5)',
+          },
+          '-=0.35'
+        )
+        .add(
+          animateSvgDraw('.cta-wrapper .sketch-burst-el path', { duration: 0.45 }),
+          '-=0.3'
+        )
+        .from(
+          '.when-note',
+          {
+            y: 10,
+            opacity: 0,
+            duration: 0.5,
+          },
+          '-=0.25'
+        );
+    }, sectionRef);
 
-  const timeClockItem = {
-    hidden: { opacity: 0, scale: 0.9, y: 12 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      y: 0,
-      transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const venueNameItem = {
-    hidden: { opacity: 0, y: 12 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const venueLockupItem = {
-    hidden: { opacity: 0, scale: 0.93, y: 14 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      y: 0,
-      transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const ctaItem = {
-    hidden: { opacity: 0, scale: 0.92, y: 14 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      y: 0,
-      transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const noteItem = {
-    hidden: { opacity: 0, y: 10 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
+    return () => ctx.revert();
+  }, [scrollRef, isMobile]);
 
   return (
-    <motion.section
+    <section
+      ref={sectionRef}
       className="mobile-screen-section when-and-where-section text-center gpu-accelerated"
-      variants={containerVariants}
-      initial="hidden"
-      animate={isVisible ? 'visible' : 'hidden'}
     >
       {/* Section Header: Tilted (-8deg) with Coral Heart */}
-      <motion.div
-        variants={headerItem}
-        className="flex items-center justify-center gap-2 gpu-accelerated"
+      <div
+        className="when-header flex items-center justify-center gap-2 gpu-accelerated"
         style={{
           transform: 'rotate(-8deg)',
           display: 'flex',
@@ -118,11 +135,11 @@ export default function WhenAndWhere({ isVisible = true }) {
           WHEN &amp; WHERE?
         </h2>
         <DoodleHeart size={22} color="#D66865" strokeWidth={2.4} />
-      </motion.div>
+      </div>
 
       {/* Arrival Time: Centered Coral-Red */}
-      <motion.div
-        variants={timeClockItem}
+      <div
+        className="when-time-clock"
         style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}
       >
         <div
@@ -139,13 +156,13 @@ export default function WhenAndWhere({ isVisible = true }) {
         </div>
         {/* Analog Clock Doodle at 2:30 */}
         <ClockDoodle size={72} />
-      </motion.div>
+      </div>
 
       {/* Venue Block */}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
         {/* Venue Name: "The Gulmohar Estate" Coral-Red Script */}
-        <motion.div
-          variants={venueNameItem}
+        <div
+          className="when-venue-name"
           style={{
             fontFamily: "'Caveat', cursive",
             fontSize: '32px',
@@ -156,11 +173,10 @@ export default function WhenAndWhere({ isVisible = true }) {
           }}
         >
           The Gulmohar Estate
-        </motion.div>
+        </div>
 
         {/* Two-Column Venue Lockup: Barn Sketch (Left) & Address (Right) */}
-        <motion.div
-          variants={venueLockupItem}
+        <div
           className="venue-lockup flex items-center justify-center gpu-accelerated"
           style={{
             display: 'flex',
@@ -173,12 +189,13 @@ export default function WhenAndWhere({ isVisible = true }) {
           }}
         >
           {/* Left: Barn Sketch */}
-          <div style={{ flex: '0 0 auto' }}>
+          <div className="when-barn-col" style={{ flex: '0 0 auto' }}>
             <OliveBarnSketch width={128} height={82} />
           </div>
 
           {/* Right: Tilted (-4deg) Coral-Red Address */}
           <div
+            className="when-address-col"
             style={{
               transform: 'rotate(-4deg)',
               fontFamily: "'Patrick Hand', 'Caveat', cursive",
@@ -191,14 +208,13 @@ export default function WhenAndWhere({ isVisible = true }) {
             <div style={{ fontWeight: 600 }}>Gulmohar Lane</div>
             <div>Alibaug, MH 402201</div>
           </div>
-        </motion.div>
+        </div>
       </div>
 
       {/* Bottom Block: CTA Button + Can't wait note */}
       <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {/* Interactive CTA Button: DIRECTION flanked by sketchbursts */}
-        <motion.div
-          variants={ctaItem}
+        <div
           className="cta-wrapper relative flex items-center justify-center gpu-accelerated"
           style={{
             width: '100%',
@@ -211,7 +227,7 @@ export default function WhenAndWhere({ isVisible = true }) {
           }}
         >
           {/* Left Sketchburst */}
-          <div style={{ position: 'absolute', left: '-20px', top: '50%', transform: 'translateY(-50%)' }}>
+          <div className="sketch-burst-el" style={{ position: 'absolute', left: '-20px', top: '50%', transform: 'translateY(-50%)' }}>
             <SketchBurst direction="left" size={20} color="#232323" />
           </div>
 
@@ -248,15 +264,14 @@ export default function WhenAndWhere({ isVisible = true }) {
           </a>
 
           {/* Right Sketchburst */}
-          <div style={{ position: 'absolute', right: '-20px', top: '50%', transform: 'translateY(-50%)' }}>
+          <div className="sketch-burst-el" style={{ position: 'absolute', right: '-20px', top: '50%', transform: 'translateY(-50%)' }}>
             <SketchBurst direction="right" size={20} color="#232323" />
           </div>
-        </motion.div>
+        </div>
 
         {/* Bottom Margin Note: Right-aligned, tilted (-10deg) "CAN'T WAIT TO SEE YOU! ♡" */}
-        <motion.div
-          variants={noteItem}
-          className="w-full text-right gpu-accelerated"
+        <div
+          className="when-note w-full text-right gpu-accelerated"
           style={{
             width: '100%',
             maxWidth: '235px',
@@ -285,8 +300,8 @@ export default function WhenAndWhere({ isVisible = true }) {
               <DoodleHeart size={10} color="#232323" strokeWidth={2} />
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
-    </motion.section>
+    </section>
   );
 }

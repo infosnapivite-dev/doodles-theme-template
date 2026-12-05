@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { IntertwinedHearts, DoodleHeart, DoodleDivider } from '../../assets/illustrations/Doodles';
+import { gsap, resolveScroller, useScrollContext } from '../../utils/gsapSetup';
 
 /**
  * Section 5: Finale ("Thank You!")
@@ -13,8 +14,72 @@ import { IntertwinedHearts, DoodleHeart, DoodleDivider } from '../../assets/illu
  * - Closing Motif: Two intertwined black outline hearts with radiating sketchbursts
  * - Interactive heart tap with playful romantic confetti!
  */
-export default function ThankYouSection({ isVisible = true }) {
+export default function ThankYouSection() {
   const [hasCelebrated, setHasCelebrated] = useState(false);
+  const sectionRef = useRef(null);
+  const { scrollRef, isMobile } = useScrollContext();
+
+  useEffect(() => {
+    const scroller = resolveScroller(scrollRef, isMobile);
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          scroller,
+          start: 'top 76%',
+          toggleActions: 'play none none reverse',
+        },
+      });
+
+      tl.from('.thankyou-divider', {
+        scaleX: 0.4,
+        opacity: 0,
+        duration: 0.6,
+      })
+        .from(
+          '.thankyou-header',
+          {
+            y: -18,
+            opacity: 0,
+            rotation: -12,
+            duration: 0.7,
+          },
+          '-=0.35'
+        )
+        .from(
+          '.thankyou-stanza',
+          {
+            y: 16,
+            opacity: 0,
+            stagger: 0.16,
+            duration: 0.65,
+          },
+          '-=0.4'
+        )
+        .from(
+          '.thankyou-hearts-wrap',
+          {
+            scale: 0.75,
+            y: 16,
+            opacity: 0,
+            duration: 0.75,
+            ease: 'back.out(1.6)',
+          },
+          '-=0.3'
+        )
+        .from(
+          '.thankyou-hint',
+          {
+            y: 8,
+            opacity: 0,
+            duration: 0.45,
+          },
+          '-=0.25'
+        );
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, [scrollRef, isMobile]);
 
   const triggerHeartsConfetti = (e) => {
     setHasCelebrated(true);
@@ -35,82 +100,22 @@ export default function ThankYouSection({ isVisible = true }) {
     });
   };
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.11,
-        delayChildren: 0.05
-      }
-    }
-  };
-
-  const dividerItem = {
-    hidden: { opacity: 0, scaleX: 0.8 },
-    visible: {
-      opacity: 1,
-      scaleX: 1,
-      transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const headerItem = {
-    hidden: { opacity: 0, y: -16 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const copyItem = {
-    hidden: { opacity: 0, y: 14 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const heartItem = {
-    hidden: { opacity: 0, scale: 0.88, y: 14 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      y: 0,
-      transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
-  const hintItem = {
-    hidden: { opacity: 0, y: 8 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
   return (
-    <motion.section
+    <section
+      ref={sectionRef}
       className="mobile-screen-section thank-you-section text-center gpu-accelerated"
-      variants={containerVariants}
-      initial="hidden"
-      animate={isVisible ? 'visible' : 'hidden'}
     >
       {/* Decorative transition divider at top */}
-      <motion.div
-        variants={dividerItem}
+      <div
+        className="thankyou-divider"
         style={{ width: '100%', maxWidth: '280px', marginTop: '6px' }}
       >
         <DoodleDivider />
-      </motion.div>
+      </div>
 
       {/* Header Lockup: Tilted (-6deg) Stacked "THANK" / "YOU! ♡" */}
-      <motion.div
-        variants={headerItem}
-        className="header-lockup flex items-center justify-center gpu-accelerated"
+      <div
+        className="thankyou-header header-lockup flex items-center justify-center gpu-accelerated"
         style={{
           transform: 'rotate(-6deg)',
           display: 'flex',
@@ -136,11 +141,10 @@ export default function ThankYouSection({ isVisible = true }) {
         <div style={{ marginTop: '12px' }}>
           <DoodleHeart size={24} color="#D66865" strokeWidth={2.4} />
         </div>
-      </motion.div>
+      </div>
 
       {/* Gratitude Copy in Centered Charcoal Handwritten Script */}
-      <motion.div
-        variants={copyItem}
+      <div
         className="gratitude-copy flex flex-col items-center gpu-accelerated"
         style={{
           fontFamily: "'Caveat', cursive",
@@ -154,23 +158,23 @@ export default function ThankYouSection({ isVisible = true }) {
         }}
       >
         {/* Stanza 1 */}
-        <p style={{ marginBottom: '14px' }}>
+        <p className="thankyou-stanza" style={{ marginBottom: '14px' }}>
           We are so happy<br />
           to have you with us<br />
           on this special day!
         </p>
 
         {/* Stanza 2 */}
-        <p>
+        <p className="thankyou-stanza">
           Your love, support<br />
           and presence mean<br />
           the world to us.
         </p>
-      </motion.div>
+      </div>
 
       {/* Closing Motif: Two Intertwined Hearts with Radiating Sketchbursts */}
-      <motion.div
-        variants={heartItem}
+      <div
+        className="thankyou-hearts-wrap"
         style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '8px' }}
       >
         <motion.button
@@ -192,8 +196,8 @@ export default function ThankYouSection({ isVisible = true }) {
         </motion.button>
 
         {/* Subtle hint below intertwined hearts */}
-        <motion.div
-          variants={hintItem}
+        <div
+          className="thankyou-hint"
           style={{
             fontFamily: "'Patrick Hand', cursive",
             fontSize: '12px',
@@ -203,8 +207,8 @@ export default function ThankYouSection({ isVisible = true }) {
           }}
         >
           {hasCelebrated ? 'With all our love ♡ Aarav & Meera' : 'tap for love ♡'}
-        </motion.div>
-      </motion.div>
-    </motion.section>
+        </div>
+      </div>
+    </section>
   );
 }
